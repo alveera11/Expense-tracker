@@ -3,9 +3,11 @@ from tkinter import ttk, messagebox
 import sqlite3
 from datetime import datetime
 import matplotlib.pyplot as plt
+import os
 
 # Database setup
-conn = sqlite3.connect("expenses.db")
+db_path = os.path.join(os.path.dirname(__file__), "expenses.db")
+conn = sqlite3.connect(db_path)
 cursor = conn.cursor()
 cursor.execute("""
 CREATE TABLE IF NOT EXISTS expenses (
@@ -29,8 +31,18 @@ def add_expense():
         messagebox.showwarning("Input Error", "Please fill all required fields!")
         return
 
+    # Validate date format
+    try:
+        datetime.strptime(date, "%Y-%m-%d")
+    except ValueError:
+        messagebox.showerror("Invalid Date", "Please use format YYYY-MM-DD!")
+        return
+
     try:
         amount = float(amount)
+        if amount <= 0:
+            messagebox.showerror("Invalid Amount", "Amount must be greater than 0!")
+            return
     except ValueError:
         messagebox.showerror("Invalid Input", "Amount must be a number!")
         return
@@ -40,6 +52,7 @@ def add_expense():
     conn.commit()
     load_expenses()
     clear_fields()
+    messagebox.showinfo("Success", "Expense added successfully!")
 
 def delete_expense():
     selected_item = tree.focus()
@@ -51,12 +64,14 @@ def delete_expense():
     cursor.execute("DELETE FROM expenses WHERE id=?", (item_values[0],))
     conn.commit()
     load_expenses()
+    messagebox.showinfo("Success", "Expense deleted successfully!")
 
 def clear_fields():
     date_entry.delete(0, tk.END)
     category_entry.delete(0, tk.END)
     amount_entry.delete(0, tk.END)
     desc_entry.delete(0, tk.END)
+    date_entry.insert(0, datetime.now().strftime("%Y-%m-%d"))
 
 def load_expenses():
     for i in tree.get_children():
@@ -110,11 +125,16 @@ def show_monthly_chart():
     plt.grid(axis="y", linestyle="--", alpha=0.7)
     plt.show()
 
+def on_closing():
+    conn.close()
+    root.destroy()
+
 # GUI Setup
 root = tk.Tk()
 root.title("💰 Advanced Expense Tracker")
 root.geometry("750x600")
 root.resizable(False, False)
+root.protocol("WM_DELETE_WINDOW", on_closing)
 
 # --- Input Frame ---
 frame = tk.Frame(root)
